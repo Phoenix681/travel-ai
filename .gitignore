@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+/client/node_modules
+/server/node_modules
+
+# Environment Variables (Security)
+.env
+.DS_Store
+
+# Build files
+dist/
+build/  
