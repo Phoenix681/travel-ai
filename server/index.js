@@ -30,7 +30,7 @@ app.post("/api/generate-trip", async (req, res) => {
   console.log(`Generating trip for: ${destination}, ${days} days, ${budget} budget...`);
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
 
     // The Prompt Engineering
     const prompt = `

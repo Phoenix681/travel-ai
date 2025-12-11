@@ -1,33 +1,51 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom'; // Import useNavigate
+import axios from 'axios'; // Import Axios
 
 function CreateTrip() {
-  // 1. STATE: This holds the data the user types
   const [formData, setFormData] = useState({
     destination: '',
     days: '',
-    budget: 'Moderate' // Default value
+    budget: 'Moderate'
   });
 
-  // 2. HANDLER: This updates the state when user types
+  // New State: To show "Generating..." while waiting
+  const [loading, setLoading] = useState(false);
+  
+  // Hook to move to another page (we will use this later)
+  const navigate = useNavigate();
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData({
-      ...formData, // Keep existing data
-      [name]: value // Update only the specific field changed
-    });
+    setFormData({ ...formData, [name]: value });
   };
 
-  // 3. SUBMIT: What happens when they click "Generate"
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("User Input:", formData);
-    alert("Check the Console (F12) to see the data!");
+    setLoading(true); // 1. Start Loading
+    
+    try {
+      // 2. Send data to YOUR backend (not Gemini directly)
+      const response = await axios.post('http://localhost:5000/api/generate-trip', formData);
+      
+      // 3. Success!
+      console.log("AI RESPONSE:", response.data);
+      setLoading(false); // Stop loading
+      
+      // Save to Local Storage so we don't lose it if we refresh
+      localStorage.setItem('currentTrip', JSON.stringify(response.data));
+      
+      alert("Success! Check the Console for the JSON!");
+
+    } catch (error) {
+      console.error("Error generating trip:", error);
+      setLoading(false);
+      alert("Something went wrong. Check the console.");
+    }
   };
 
   return (
     <div style={{ padding: "40px", maxWidth: "600px", margin: "0 auto" }}>
-      {/* Simple Back Button */}
       <Link to="/" style={{ textDecoration: "none", color: "blue" }}>← Go Home</Link>
       
       <h1>Tell us your travel preference 🏕️ 🌴</h1>
@@ -35,7 +53,6 @@ function CreateTrip() {
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "20px", marginTop: "30px" }}>
         
-        {/* DESTINATION INPUT */}
         <div>
           <label style={{ display: "block", marginBottom: "5px", fontWeight: "bold" }}>What is destination of choice?</label>
           <input 
@@ -46,10 +63,10 @@ function CreateTrip() {
             onChange={handleInputChange}
             style={{ width: "100%", padding: "10px", fontSize: "16px" }}
             required
+            disabled={loading} // Disable input while loading
           />
         </div>
 
-        {/* DAYS INPUT */}
         <div>
           <label style={{ display: "block", marginBottom: "5px", fontWeight: "bold" }}>How many days are you planning?</label>
           <input 
@@ -60,12 +77,12 @@ function CreateTrip() {
             onChange={handleInputChange}
             style={{ width: "100%", padding: "10px", fontSize: "16px" }}
             min="1"
-            max="10" // Let's limit it to 10 days for now so AI doesn't timeout
+            max="10"
             required
+            disabled={loading}
           />
         </div>
 
-        {/* BUDGET SELECTION */}
         <div>
           <label style={{ display: "block", marginBottom: "5px", fontWeight: "bold" }}>What is Your Budget?</label>
           <select 
@@ -73,6 +90,7 @@ function CreateTrip() {
             value={formData.budget} 
             onChange={handleInputChange}
             style={{ width: "100%", padding: "10px", fontSize: "16px" }}
+            disabled={loading}
           >
             <option value="Cheap">Cheap</option>
             <option value="Moderate">Moderate</option>
@@ -80,20 +98,20 @@ function CreateTrip() {
           </select>
         </div>
 
-        {/* SUBMIT BUTTON */}
         <button 
           type="submit" 
+          disabled={loading} // Disable button while loading
           style={{ 
             padding: "15px", 
-            backgroundColor: "black", 
+            backgroundColor: loading ? "grey" : "black", // Change color when loading
             color: "white", 
             fontSize: "18px", 
-            cursor: "pointer",
+            cursor: loading ? "not-allowed" : "pointer",
             border: "none",
             borderRadius: "5px"
           }}
         >
-          Generate Trip 🚀
+          {loading ? "Generating your trip... (Wait 5s)" : "Generate Trip 🚀"}
         </button>
 
       </form>
