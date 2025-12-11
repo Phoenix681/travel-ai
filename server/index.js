@@ -1,23 +1,75 @@
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const { GoogleGenerativeAI } = require("@google/generative-ai");
 require("dotenv").config();
 
 const app = express();
 
-//Middleware
+// Middleware
 app.use(cors());
 app.use(express.json());
 
-//Database Connection
+// Database Connection
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => console.log("MongoDB Connected Successfully"))
   .catch((err) => console.log("MongoDB Connection Error:", err));
 
-//Simple Route
-app.get("/", (req, res) => {
-  res.send("Hello! The Server is working!");
+// --- AI CONFIGURATION ---
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+
+// --- THE MAIN ROUTE ---
+app.post("/api/generate-trip", async (req, res) => {
+  const { destination, days, budget } = req.body;
+
+  if (!destination || !days || !budget) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  console.log(`Generating trip for: ${destination}, ${days} days, ${budget} budget...`);
+
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+
+    // The Prompt Engineering
+    const prompt = `
+      Generate a travel itinerary for a ${days}-day trip to ${destination} with a ${budget} budget.
+      
+      Return the response in strictly valid JSON format (no markdown, no backticks).
+      
+      The JSON must follow this structure exactly:
+      {
+        "hotels": [
+          { "name": "Hotel Name", "address": "Hotel Address", "price": "Price per night", "rating": "stars" }
+        ],
+        "itinerary": [
+          {
+            "day": 1,
+            "theme": "Theme of the day (e.g., Historical Tour)",
+            "activities": [
+              { "place": "Place Name", "details": "What to do there", "ticketPricing": "Estimated cost", "time": "Morning/Afternoon/Evening" }
+            ]
+          }
+        ]
+      }
+    `;
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = response.text();
+
+    // Sometimes AI wraps JSON in markdown like ```json ... ```. We clean that up.
+    const cleanText = text.replace(/```json/g, "").replace(/```/g, "");
+    const tripData = JSON.parse(cleanText);
+
+    console.log("Trip generated successfully!");
+    res.json(tripData);
+
+  } catch (error) {
+    console.error("AI Error:", error);
+    res.status(500).json({ error: "Failed to generate trip" });
+  }
 });
 
 const PORT = process.env.PORT || 5000;
