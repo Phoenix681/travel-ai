@@ -35,7 +35,7 @@ function CreateTrip() {
       // Save to Local Storage so we don't lose it if we refresh
       localStorage.setItem('currentTrip', JSON.stringify(response.data));
       
-      alert("Success! Check the Console for the JSON!");
+      navigate('/view-trip');
 
     } catch (error) {
       console.error("Error generating trip:", error);
