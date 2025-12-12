@@ -12,9 +12,11 @@ app.use(express.json());
 
 // Database Connection
 mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("MongoDB Connected Successfully"))
-  .catch((err) => console.log("MongoDB Connection Error:", err));
+.connect(process.env.MONGO_URI)
+.then(() => console.log("MongoDB Connected Successfully"))
+.catch((err) => console.log("MongoDB Connection Error:", err));
+
+const Trip = require("./models/Trip"); // Mongoose model for trips
 
 // --- AI CONFIGURATION ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
@@ -69,6 +71,33 @@ app.post("/api/generate-trip", async (req, res) => {
   } catch (error) {
     console.error("AI Error:", error);
     res.status(500).json({ error: "Failed to generate trip" });
+  }
+});
+
+// --- SAVE TRIP ROUTE ---
+app.post("/api/save-trip", async (req, res) => {
+  try {
+    const { userEmail, destination, budget, days, tripData } = req.body;
+
+    if (!userEmail || !tripData) {
+      return res.status(400).json({ error: "Missing details" });
+    }
+
+    const newTrip = new Trip({
+      userEmail,
+      destination,
+      budget,
+      days,
+      tripData
+    });
+
+    await newTrip.save();
+    console.log("Trip saved for:", userEmail);
+    res.status(201).json(newTrip);
+
+  } catch (error) {
+    console.error("Save Error:", error);
+    res.status(500).json({ error: "Failed to save trip" });
   }
 });
 

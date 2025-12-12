@@ -1,18 +1,48 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 
 function ViewTrip() {
   const [trip, setTrip] = useState(null);
+  const [userSelection, setUserSelection] = useState(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    // 1. Get the data from Local Storage
-    const savedTrip = localStorage.getItem('currentTrip');
-    if (savedTrip) {
-      setTrip(JSON.parse(savedTrip));
+    const savedData = localStorage.getItem('currentTrip');
+    if (savedData) {
+      const parsedData = JSON.parse(savedData);
+      setTrip(parsedData.tripData);        // The AI Itinerary
+      setUserSelection(parsedData.userSelection); // The "Paris, 3 Days" info
     }
   }, []);
 
-  // If no data is found (user went directly to this link)
+  const handleSaveTrip = async () => {
+    // 1. Ask for email (Simple Prompt for now)
+    const email = prompt("Enter your email to save this trip:");
+    if (!email) return;
+
+    // 2. Prepare the data for MongoDB
+    const payload = {
+      userEmail: email,
+      destination: userSelection.destination,
+      budget: userSelection.budget,
+      days: userSelection.days,
+      tripData: trip
+    };
+
+    // 3. Send to Server
+    try {
+      const res = await axios.post('http://localhost:5000/api/save-trip', payload);
+      if (res.status === 201) {
+        alert("Success! Trip Saved to Database 💾");
+        navigate('/'); // Go back home
+      }
+    } catch (error) {
+      console.error("Save Error:", error);
+      alert("Failed to save. Check console.");
+    }
+  };
+
   if (!trip) {
     return (
       <div style={{ padding: "40px", textAlign: "center" }}>
@@ -24,15 +54,32 @@ function ViewTrip() {
 
   return (
     <div style={{ padding: "40px", maxWidth: "800px", margin: "0 auto" }}>
-      <Link to="/" style={{ textDecoration: "none", color: "blue" }}>← Go Home</Link>
       
       {/* HEADER */}
-      <div style={{ marginTop: "20px" }}>
-        <h1>Your Trip Plan ✈️</h1>
-        <p>Here is your personalized itinerary.</p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+        <div>
+          <Link to="/" style={{ textDecoration: "none", color: "blue" }}>← Go Home</Link>
+          <h1>Your Trip to {userSelection?.destination} ✈️</h1>
+        </div>
+        
+        {/* SAVE BUTTON */}
+        <button 
+          onClick={handleSaveTrip}
+          style={{ 
+            padding: "12px 24px", 
+            background: "black", 
+            color: "white", 
+            border: "none", 
+            borderRadius: "8px", 
+            cursor: "pointer",
+            fontWeight: "bold"
+          }}
+        >
+          💾 Save Trip
+        </button>
       </div>
 
-      {/* HOTELS SECTION */}
+      {/* HOTELS */}
       <div style={{ marginTop: "40px" }}>
         <h2>🏨 Hotel Recommendations</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "20px" }}>
@@ -47,13 +94,12 @@ function ViewTrip() {
         </div>
       </div>
 
-      {/* ITINERARY SECTION */}
+      {/* ITINERARY */}
       <div style={{ marginTop: "40px" }}>
         <h2>📅 Daily Itinerary</h2>
         {trip.itinerary?.map((day, index) => (
           <div key={index} style={{ marginBottom: "30px", border: "1px solid #ddd", padding: "20px", borderRadius: "10px", background: "white" }}>
             <h3 style={{ color: "purple" }}>Day {day.day}: {day.theme}</h3>
-            
             <div style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
               {day.activities?.map((activity, i) => (
                 <div key={i} style={{ padding: "10px", background: "#f9f9f9", borderRadius: "5px" }}>
@@ -71,7 +117,6 @@ function ViewTrip() {
   );
 }
 
-// Simple CSS for the Hotel Cards
 const cardStyle = {
   border: "1px solid #ddd",
   borderRadius: "10px",
