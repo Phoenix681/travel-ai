@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
 import CreateTrip from './pages/CreateTrip';
-import ViewTrip from './pages/ViewTrip'; // Importing the new page
+import ViewTrip from './pages/ViewTrip';
 
 function App() {
   return (
