@@ -3,6 +3,7 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 require("dotenv").config();
+const { ClerkExpressRequireAuth } = require('@clerk/clerk-sdk-node');
 
 const app = express();
 
@@ -75,7 +76,8 @@ app.post("/api/generate-trip", async (req, res) => {
 });
 
 // --- SAVE TRIP ROUTE ---
-app.post("/api/save-trip", async (req, res) => {
+// The 'ClerkExpressRequireAuth()' is the Bouncer!
+app.post("/api/save-trip", ClerkExpressRequireAuth(), async (req, res) => {
   try {
     const { userEmail, destination, budget, days, tripData } = req.body;
 
@@ -102,7 +104,7 @@ app.post("/api/save-trip", async (req, res) => {
 });
 
 // --- GET TRIPS BY EMAIL ---
-app.get("/api/trips/:email", async (req, res) => {
+app.get("/api/trips/:email", ClerkExpressRequireAuth(), async (req, res) => { 
   try {
     const { email } = req.params;
     // Find all trips where userEmail matches the link
@@ -112,6 +114,41 @@ app.get("/api/trips/:email", async (req, res) => {
     console.error("Fetch Error:", error);
     res.status(500).json({ error: "Failed to fetch trips" });
   }
+});
+
+// --- GET SINGLE TRIP BY ID (PUBLIC) ---
+app.get("/api/trip/:tripId", async (req, res) => {
+  try {
+    const { tripId } = req.params;
+    // Find the trip by its unique MongoDB ID (_id)
+    const trip = await Trip.findById(tripId);
+    
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    
+    res.json(trip);
+  } catch (error) {
+    console.error("Fetch Error:", error);
+    res.status(500).json({ error: "Server Error" });
+  }
+});
+
+// --- DELETE TRIP ---
+app.delete("/api/trip/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    await Trip.findByIdAndDelete(id);
+    res.status(200).json({ message: "Trip Deleted" });
+  } catch (error) {
+    console.error("Delete Error:", error);
+    res.status(500).json({ error: "Failed to delete" });
+  }
+});
+
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(401).send('Unauthenticated!');
 });
 
 const PORT = process.env.PORT || 5000;

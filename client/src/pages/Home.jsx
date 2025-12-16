@@ -1,54 +1,58 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { useAuth, useUser } from '@clerk/clerk-react';
 
 function Home() {
-  const [email, setEmail] = useState('');
   const [myTrips, setMyTrips] = useState([]);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  
+  const { getToken } = useAuth();
+  const { user, isSignedIn } = useUser();
 
-  // Function to fetch trips from your server
-  const handleGetTrips = async () => {
-    if (!email) return alert("Please enter an email!");
-    
+  const getUserTrips = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(`http://localhost:5000/api/trips/${email}`);
+      const token = await getToken();
+      if (!user || !token) { setLoading(false); return; }
+      
+      const email = user.primaryEmailAddress.emailAddress;
+      const response = await axios.get(`http://localhost:5000/api/trips/${email}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       setMyTrips(response.data);
-      if(response.data.length === 0) alert("No trips found for this email!");
     } catch (error) {
       console.error(error);
-      alert("Failed to fetch trips");
     }
     setLoading(false);
   };
 
-  // Function to handle clicking on a trip card
-  const handleTripClick = (trip) => {
-    // Save to local storage so ViewTrip page can read it
-    const dataToSave = {
-      userSelection: {
-        destination: trip.destination,
-        days: trip.days,
-        budget: trip.budget
-      },
-      tripData: trip.tripData
-    };
-    localStorage.setItem('currentTrip', JSON.stringify(dataToSave));
-    navigate('/view-trip');
+  useEffect(() => {
+    if (user && isSignedIn) getUserTrips();
+  }, [user, isSignedIn]);
+
+  // --- NEW: DELETE FUNCTION ---
+  const handleDelete = async (e, tripId) => {
+    e.stopPropagation(); // Stop the card click event
+    const confirm = window.confirm("Are you sure you want to delete this trip?");
+    if (!confirm) return;
+
+    try {
+      await axios.delete(`http://localhost:5000/api/trip/${tripId}`);
+      // Remove from UI instantly
+      setMyTrips(myTrips.filter(trip => trip._id !== tripId));
+    } catch (error) {
+      console.error(error);
+      alert("Failed to delete trip");
+    }
   };
 
   return (
     <div style={{ padding: "40px", maxWidth: "1000px", margin: "0 auto", textAlign: "center" }}>
-      
-      {/* HERO SECTION */}
       <h1 style={{ fontSize: "50px", marginBottom: "20px" }}>
         Discover Your Next <br /> <span style={{ color: "orange" }}>AI Adventure</span>
       </h1>
-      <p style={{ fontSize: "20px", color: "gray", marginBottom: "40px" }}>
-        Build personalized itineraries in seconds using Gemini AI.
-      </p>
       
       <Link to="/create-trip">
         <button style={{ padding: "15px 30px", background: "black", color: "white", fontSize: "18px", borderRadius: "10px", cursor: "pointer", border: "none" }}>
@@ -58,49 +62,33 @@ function Home() {
 
       <hr style={{ margin: "50px 0", border: "1px solid #eee" }} />
 
-      {/* MY TRIPS SECTION */}
-      <h2>My Saved Trips ✈️</h2>
-      
-      <div style={{ marginBottom: "20px" }}>
-        <input 
-          type="email" 
-          placeholder="Enter email to view trips..." 
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={{ padding: "10px", width: "250px", marginRight: "10px", borderRadius: "5px", border: "1px solid #ccc" }}
-        />
-        <button onClick={handleGetTrips} style={{ padding: "10px 20px", background: "blue", color: "white", border: "none", borderRadius: "5px", cursor: "pointer" }}>
-          {loading ? "Loading..." : "Find My Trips"}
-        </button>
-      </div>
+      {isSignedIn && (
+        <div>
+          <h2 style={{ textAlign: "left" }}>My Saved Trips ✈️</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "20px", marginTop: "30px" }}>
+            {myTrips.map((trip) => (
+              <div 
+                key={trip._id} 
+                onClick={() => navigate(`/view-trip/${trip._id}`)}
+                style={{ border: "1px solid #ddd", borderRadius: "15px", padding: "20px", textAlign: "left", cursor: "pointer", position: "relative" }}
+              >
+                <h3 style={{ margin: "0 0 10px 0" }}>{trip.destination}</h3>
+                <span style={{ background: "#eee", padding: "5px 10px", borderRadius: "20px", fontSize: "12px" }}>{trip.days} Days</span>
+                <span style={{ background: "#eee", padding: "5px 10px", borderRadius: "20px", fontSize: "12px", marginLeft: "5px" }}>{trip.budget}</span>
 
-      {/* GRID OF TRIPS */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "20px", marginTop: "30px" }}>
-        {myTrips.map((trip) => (
-          <div 
-            key={trip._id} 
-            onClick={() => handleTripClick(trip)}
-            style={{ 
-              border: "1px solid #ddd", 
-              borderRadius: "15px", 
-              padding: "20px", 
-              textAlign: "left", 
-              cursor: "pointer",
-              boxShadow: "0 4px 8px rgba(0,0,0,0.1)",
-              transition: "0.3s"
-            }}
-          >
-            <h3 style={{ margin: "0 0 10px 0" }}>{trip.destination}</h3>
-            <span style={{ background: "#eee", padding: "5px 10px", borderRadius: "20px", fontSize: "12px", marginRight: "5px" }}>
-              {trip.days} Days
-            </span>
-            <span style={{ background: "#eee", padding: "5px 10px", borderRadius: "20px", fontSize: "12px" }}>
-              {trip.budget}
-            </span>
+                {/* DELETE BUTTON */}
+                <button 
+                  onClick={(e) => handleDelete(e, trip._id)}
+                  style={{ position: "absolute", top: "15px", right: "15px", background: "white", border: "none", cursor: "pointer", fontSize: "18px" }}
+                  title="Delete Trip"
+                >
+                  🗑️
+                </button>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-
+        </div>
+      )}
     </div>
   );
 }
